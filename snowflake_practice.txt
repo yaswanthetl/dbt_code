@@ -1,0 +1,323 @@
+USE ROLE SALES_ENGINEER;
+USE DATABASE DB_DEV;
+USE SCHEMA SALES_DEV;
+
+CREATE TABLE test_ok (id INT);
+
+create table DB_DEV.SALES_DEV.call_center_1 as 
+SELECT * 
+FROM SNOWFLAKE_SAMPLE_DATA.TPCDS_SF10TCL.call_center;
+
+
+select * from call_center_1 ;
+-------------------
+
+create role sales_engineer;
+USE ROLE sales_engineer;
+create warehouse wh_sales_engineer;
+
+
+use SNOWFLAKE_SAMPLE_DATA.TPCDS_SF10TCL;
+create table DB_DEV.SALES_DEV.call_center_1 as 
+select * from call_center;
+GRANT ROLE ACCOUNTADMIN TO ROLE sales_engineer
+CREATE DATABASE DB_DEV;
+use role sales_engineer;
+SHOW GRANTS ON sales_engineer;
+show roles;
+SHOW TABLES LIKE 'CALL_CENTER' IN ACCOUNT;
+SHOW GRANTS ON DATABASE DB_DEV;
+
+SHOW GRANTS ON SCHEMA DB_DEV.SALES_DEV;
+GRANT USAGE ON DATABASE DB_DEV TO ROLE SALES_ENGINEER;
+CREATE SCHEMA SALES_DEV;
+grant usage on database DB_DEV to role sales_engineer;
+GRANT CREATE SCHEMA ON DATABASE DB_DEV TO ROLE sales_engineer;
+GRANT SELECT ON FUTURE TABLES IN SCHEMA DB_DEV.SALES_DEV TO ROLE SALES_ENGINEER;
+GRANT USAGE ON SCHEMA DB_DEV.SALES_DEV TO ROLE sales_engineer;
+grant usage SCHEMA to SALES_DEV;
+
+GRANT CREATE TABLE ON SCHEMA DB_DEV.SALES_DEV TO ROLE sales_engineer;
+show warehouses;
+
+-- Replace with your actual values--
+
+GRANT IMPORTED PRIVILEGES ON DATABASE SNOWFLAKE_SAMPLE_DATA TO ROLE sales_engineer;
+GRANT IMPORTED PRIVILEGES 
+ON DATABASE SNOWFLAKE_SAMPLE_DATA 
+TO ROLE sales_engineer;
+GRANT IMPORTED PRIVILEGES 
+ON SCHEMA SNOWFLAKE_SAMPLE_DATA.TPCDS_SF10TCL 
+TO ROLE sales_engineer;
+GRANT USAGE ON DATABASE SNOWFLAKE_SAMPLE_DATA TO ROLE sales_engineer;
+
+GRANT USAGE ON SCHEMA SNOWFLAKE_SAMPLE_DATA.TPCDS_SF10TCL TO ROLE your_role;
+
+GRANT SELECT ON ALL TABLES IN SCHEMA source_db.source_schema TO ROLE your_role;
+
+GRANT SELECT ON FUTURE TABLES IN SCHEMA SNOWFLAKE_SAMPLE_DATA.TPCDS_SF10TCL TO ROLE sales_engineer;
+
+
+
+----
+
+SHOW STAGES;
+
+
+--NAMED STAGE--
+----BULK LOADING CONCEPT----
+---TO LOAD THE DATA FROM THE LOCAL FILE TO STAGE AND STAGE TO TARGET TABLE---
+---
+SELECT *
+                                            FROM TABLE(
+                                              INFER_SCHEMA(
+                                                LOCATION => '@STG_Sales/employee.csv',
+                                                FILE_FORMAT => 'my_csv_format'
+                                              )
+                                            );
+
+                                            select * from EMP_TABLE;
+------need to crete file format---
+
+CREATE OR REPLACE FILE FORMAT my_csv_format
+                                            TYPE = CSV
+                                            FIELD_DELIMITER = ','
+                                            FIELD_OPTIONALLY_ENCLOSED_BY = '"'
+                                            SKIP_HEADER = 1;
+                                            
+-----if we don't know the structure of the file, that TIME we need to go with infer_schema to create target table--
+
+                                            CREATE or replace TABLE emp_table USING TEMPLATE (
+                                              SELECT ARRAY_AGG(OBJECT_CONSTRUCT(*))
+                                              FROM TABLE(
+                                                INFER_SCHEMA(
+                                                  LOCATION => '@STG_Sales/employee.csv',
+                                                  FILE_FORMAT => 'my_csv_format'
+                                                )
+                                              )
+                                            );
+
+--loadind data into target table using copy command from stage to target table----
+
+COPY INTO EMP_TABLE FROM @STG_Sales file_format=my_csv_format;
+
+truncate emp_table
+create table emp_table_s3 as 
+select * from emp_table where 1=0;
+select * from emp_table_s3;
+
+
+
+----
+
+
+AWS- ACCOUNT ID-195722897307
+
+
+--arn--arn:aws:iam::195722897307:role/snow_role_yash
+
+--=to integrate the s3 bucket to snowflake by using below mentioned to connect the s3 bucket
+
+create or replace storage integration Snowflake_intg_yash
+type = external_stage
+  storage_provider = s3
+  enabled = true
+  storage_aws_role_arn = 'arn:aws:iam::195722897307:role/snow_role_yash'
+    storage_allowed_locations = ('s3://yashwanthaws/'); 
+
+desc integration Snowflake_intg_yash;
+  
+
+
+
+  --my_csv_format
+
+  CREATE OR REPLACE FILE FORMAT my_csv_format
+                                            TYPE = CSV
+                                            FIELD_DELIMITER = ','
+                                            FIELD_OPTIONALLY_ENCLOSED_BY = '"'
+                                            SKIP_HEADER = 1;
+
+
+  --create the extranal stage --
+  
+ create or replace stage snowflake_stg_s3_yash
+storage_integration = Snowflake_intg_yash
+url = 's3://yashwanthaws/employee.csv'
+file_format = my_csv_format;
+
+LIST @snowflake_stg_s3_yash;
+
+---load the data from s3 stage layer to snowflake target table-
+
+copy into emp_table from @snowflake_stg_s3_yash;
+
+LIST @snowflake_stg_s3_yash;
+
+ALTER STORAGE INTEGRATION SNOWFLAKE_INTG_YASH SET ENABLED = FALSE;
+ALTER STORAGE INTEGRATION SNOWFLAKE_INTG_YASH SET ENABLED = TRUE;
+show stages;
+
+
+
+DESC STAGE snowflake_stg_s3_yash_1;
+
+CREATE OR REPLACE STAGE snowflake_stg_s3_yash
+STORAGE_INTEGRATION = SNOWFLAKE_INTG_YASH
+URL='s3://yashwanthaws/'
+FILE_FORMAT = my_csv_format;
+
+--second bucket --creating integration--
+
+create or replace storage integration Snowflake_intg_yash_1
+type = external_stage
+  storage_provider = s3
+  enabled = true
+  storage_aws_role_arn ='arn:aws:iam::195722897307:role/snow_role_yash_1'
+    storage_allowed_locations = ('s3://yaswanthaws1/'); 
+
+    desc integration Snowflake_intg_yash_1;
+
+   -- Replace S3_INT with your integration name
+ALTER STORAGE INTEGRATION Snowflake_intg_yash_1 
+SET STORAGE_AWS_ROLE_ARN ='arn:aws:iam::195722897307:role/snow_role_yash_1';
+
+
+create schema schm_sales;
+    CREATE OR REPLACE FILE FORMAT my_csv_format
+                                            TYPE = CSV
+                                            FIELD_DELIMITER = ','
+                                            FIELD_OPTIONALLY_ENCLOSED_BY = '"'
+                                            SKIP_HEADER = 1;
+
+    --create the extranal stage --
+  
+ create or replace stage snowflake_stg_s3_yash_1
+storage_integration = Snowflake_intg_yash_1
+url = 's3://yaswanthaws1/employee.csv'
+file_format = my_csv_format;
+show stages;
+LIST @snowflake_stg_s3_yash_1;
+SELECT CURRENT_REGION()
+
+copy into emp_table from @snowflake_stg_s3_yash_1;
+
+select * from emp_table;
+
+ALTER STORAGE INTEGRATION <your_integration_name> 
+SET STORAGE_AWS_ROLE_ARN = 'arn:aws:iam::195722897307:role/snow_role_yash_1';
+
+
+LIST @snowflake_stg_s3_yash_1;
+
+
+
+------------------pipe----
+
+---AWS- ACCOUNT ID-195722897307
+
+--snow pipe topic 
+--arn--arn:aws:iam::195722897307:role/snow_role_yash
+
+--=to integrate the s3 bucket to snowflake by using below mentioned to connect the s3 bucket
+
+create or replace storage integration Snowflake_intg_yash_Pipe
+type = external_stage
+  storage_provider = s3
+  enabled = true
+  storage_aws_role_arn = 'arn:aws:iam::195722897307:role/snowpipe_role'
+    storage_allowed_locations = ('s3://yaswanthaws1/'); 
+
+desc integration Snowflake_intg_yash_Pipe;
+  
+
+
+
+  --my_csv_format
+
+  CREATE OR REPLACE FILE FORMAT my_csv_format
+                                            TYPE = CSV
+                                            FIELD_DELIMITER = ','
+                                            FIELD_OPTIONALLY_ENCLOSED_BY = '"'
+                                            SKIP_HEADER = 1;
+
+
+  --create the extranal stage --
+  
+ create or replace stage snowflake_stg_s3_yash_pipe
+storage_integration = Snowflake_intg_yash_Pipe
+url = 's3://yaswanthaws1/employee_Data/'
+file_format = my_csv_format;
+
+LIST @snowflake_stg_s3_yash_pipe;
+
+---create pipe to load the data into table--
+create table emp_tem like DB_DEV.SALES_DEV.EMP_TABLE;
+
+select * froDB_DEV.SALES_DEV.SNOWFLAKE_STG_S3_YASHm emp_tem;
+
+--create pipe --
+
+create or replace pipe pipe_emp_data auto_ingest=true as 
+copy into emp_tem from @snowflake_stg_s3_yash_pipe
+file_format =my_csv_format;
+
+show pipes;
+
+alter pipe pipe_emp_data refresh;
+
+
+SELECT *
+FROM @snowflake_stg_s3_yash_pipe
+(FILE_FORMAT => 'my_csv_format')
+LIMIT 10;
+
+SELECT $1, $2, $3
+FROM @snowflake_stg_s3_yash_pipe/employee.csv
+(FILE_FORMAT => 'my_csv_format');
+
+
+SELECT *
+FROM TABLE(
+    INFER_SCHEMA(
+        LOCATION => '@snowflake_stg_s3_yash_pipe/employee.csv',
+        FILE_FORMAT => 'my_csv_format'
+    )
+);
+
+SELECT *
+FROM @snowflake_stg_s3_yash_pipe/employee.csv
+(FILE_FORMAT => 'my_csv_format');
+
+SELECT CURRENT_VERSION();
+
+SELECT * FROM EMP_TABLE;
+
+USE ROLE ACCOUNTADMIN;
+---MASKING CONCEPT--
+
+CREATE OR REPLACE MASKING POLICY POSTALCODE  AS (VAL STRING )
+RETURNS STRING ->
+CASE WHEN CURRENT_ROLE() IN ('ACCOUNTADMIN')  THEN VAL ELSE  '*****' END;
+
+ALTER TABLE EMP_TABLE MODIFY COLUMN POSTALCODE SET MASKING POLICY POSTALCODE;
+
+
+--------partially masking ---
+
+drop masking policy Phone ;
+CREATE OR REPLACE MASKING POLICY Phone
+AS (VAL STRING, EMPLOYEEID NUMBER)
+RETURNS STRING ->
+ case when employeeid >5 then LEFT(VAL,1) || '***' || RIGHT(VAL, LENGTH(VAL)-4) else VAL end
+;
+
+ALTER TABLE EMP_TABLE MODIFY COLUMN Phone SET MASKING POLICY Phone USING (PHONE, EMPLOYEEID);
+
+
+select * from EMP_TABLE;
+
+ALTER TABLE EMP_TABLE
+MODIFY COLUMN Phone UNSET MASKING POLICY;
+
+
